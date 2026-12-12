@@ -20,7 +20,18 @@ describe('--help', () => {
   const action = {
     name: 'call.markDone',
     description: 'Mark a call done',
-    input: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+    input: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        labels: { type: 'array', items: { type: 'string' } },
+        scores: { type: 'array', items: { type: 'number' } },
+        priorities: { type: 'array', items: { enum: ['low', 'high'] } },
+        metadata: { type: 'array', items: { type: 'object' } },
+        unspecified: { type: 'array' },
+      },
+      required: ['id'],
+    },
   }
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -56,6 +67,7 @@ describe('--help', () => {
     process.env.LINEDESK_URL = 'https://linedesk.example.com'
     process.env.LINEDESK_API_KEY = 'ldp_test'
     for (const argv of [
+      ['help', 'call.markDone'],
       ['call.markDone', '--help'],
       ['run', 'call.markDone', '--help'],
       ['help', 'call.markDone', '--help'],
@@ -64,6 +76,15 @@ describe('--help', () => {
       expect(r.code).toBe(0)
       expect(r.out).toContain('call.markDone: Mark a call done')
       expect(r.out).toContain('--id')
+      expect(r.out.split('\n')).toEqual(
+        expect.arrayContaining([
+          '  --labels  string[]',
+          '  --scores  number[]',
+          '  --priorities  ("low"|"high")[]',
+          '  --metadata  object[]',
+          '  --unspecified  array',
+        ]),
+      )
       expect(r.calls.every(c => c.method === 'GET')).toBe(true)
       expect(r.calls.some(c => c.url.includes('/v1/actions/'))).toBe(false)
     }

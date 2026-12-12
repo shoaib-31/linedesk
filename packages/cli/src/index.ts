@@ -1,7 +1,7 @@
 // `linedesk`: everything the web app does, from a terminal, with a personal API key (docs/api.md, LIN-339). Actions
 // run through POST /v1/actions/<name>, the app's one write path; reads through the GET routes a key may use.
 import { createInterface } from 'node:readline/promises'
-import { actionInput, parseArgs, type Parsed } from './args.ts'
+import { actionInput, type Parsed, parseArgs } from './args.ts'
 import { type Config, normalizeUrl, readConfig, removeConfig, writeConfig } from './config.ts'
 
 type JsonSchema = {
@@ -10,6 +10,7 @@ type JsonSchema = {
   required?: string[]
   description?: string
   enum?: unknown[]
+  items?: JsonSchema
 }
 type ActionInfo = {
   name: string
@@ -89,10 +90,19 @@ async function findAction(config: Config, name: string): Promise<ActionInfo> {
   return found
 }
 
+function describeType(schema: JsonSchema): string {
+  if (schema.enum) return schema.enum.map(value => JSON.stringify(value)).join('|')
+  if (schema.type === 'array' && schema.items) {
+    const item = describeType(schema.items)
+    return item.includes('|') ? `(${item})[]` : `${item}[]`
+  }
+  return [schema.type ?? 'any'].flat().join('|')
+}
+
 function describeFields(schema: JsonSchema, prefix = ''): string[] {
   const required = new Set(schema.required ?? [])
   return Object.entries(schema.properties ?? {}).flatMap(([name, field]) => {
-    const type = field.enum ? field.enum.map(v => JSON.stringify(v)).join('|') : [field.type ?? 'any'].flat().join('|')
+    const type = describeType(field)
     const line = `  --${prefix}${name}  ${type}${required.has(name) ? ' (required)' : ''}${field.description ? `  ${field.description}` : ''}`
     return field.type === 'object' && field.properties ? [line, ...describeFields(field, `${prefix}${name}.`)] : [line]
   })
