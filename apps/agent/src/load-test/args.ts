@@ -25,6 +25,30 @@ export type LoadTestOptions = {
   abort: boolean
 }
 
+const FLAGS = {
+  '--calls': '1,5,10',
+  '--scenario': '<name>',
+  '--spread': '<seconds>',
+  '--pipeline': VOICE_PIPELINES.join('|'),
+  '--phone': '',
+  '--remote': '',
+  '--to': '<number>[,<number>…]',
+  '--container': '<name>',
+  '--memory': '<limit>',
+  '--cpuset': '<cores>',
+  '--caller-memory': '<limit>',
+  '--caller-cpuset': '<cores>',
+  '--project': '<name>',
+  '--no-abort': '',
+  '--help': '',
+}
+
+export const loadTestUsage = [
+  'Usage: pnpm --filter @linedesk/agent load-test [options]',
+  ...Object.entries(FLAGS).map(([flag, value]) => `  ${flag}${value ? ` ${value}` : ''}`),
+  'Use --remote with --to. Both --phone and --remote place real phone calls.',
+].join('\n')
+
 const E164 = /^\+[1-9]\d{6,14}$/
 
 /** Flags that change the local business agent, which --remote leaves alone. */
@@ -37,7 +61,10 @@ const LOCAL_ONLY = ['--container', '--memory', '--cpuset'] as const
 export const defaultCallerMemory = (biggestLevel: number) => `${Math.max(3, Math.ceil(0.5 * biggestLevel + 1))}g`
 
 export function parseLoadTestArgs(args: readonly string[]): LoadTestOptions {
-  const value = (name: string) => {
+  for (const arg of args) {
+    if (arg.startsWith('--') && !Object.hasOwn(FLAGS, arg)) throw new Error(`Unknown flag: ${arg}\n${loadTestUsage}`)
+  }
+  const value = (name: keyof typeof FLAGS) => {
     const at = args.indexOf(name)
     if (at < 0) return undefined
     const next = args[at + 1]

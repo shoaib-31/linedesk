@@ -1,8 +1,23 @@
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { callsArgs, defaultCallerMemory, parseLoadTestArgs } from './args.ts'
 import { numberFor, parseCallsArgs, roomPrefix, startDelayMs } from './calls.ts'
 
 describe('load test command line', () => {
+  it('rejects a misspelled flag and lists the supported options', () => {
+    expect(() => parseLoadTestArgs(['--phone', '--call', '5'])).toThrow(/Unknown flag: --call\n.*--calls.*--help/s)
+  })
+
+  it('--help exits successfully before validating a run or starting containers', () => {
+    const main = fileURLToPath(new URL('./main.ts', import.meta.url))
+    // Without the help path, --remote alone fails validation before it can start any calls.
+    const output = execFileSync(process.execPath, ['--import', 'tsx', main, '--remote', '--help'], { encoding: 'utf8' })
+    expect(output).toContain('Usage: pnpm --filter @linedesk/agent load-test')
+    expect(output).toContain('--calls 1,5,10')
+    expect(output).toContain('--remote')
+  })
+
   it('keeps the defaults of a run without a phone', () => {
     expect(parseLoadTestArgs([])).toMatchObject({
       levels: [1, 5, 10],
