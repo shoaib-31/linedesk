@@ -264,3 +264,51 @@ test('WebMCP: a browser with document.modelContext gets the page tools, and they
   await expect(call('app_open', { place: 'sign-in=abc' })).rejects.toThrow()
   await expect(page).toHaveURL(new RegExp(`#call/${target.id}$`))
 })
+
+test.describe('phone layout', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('the main pages fit without horizontal scrolling', async ({ page }) => {
+    async function checkWidth(name: string, ready: Locator) {
+      await expect(ready).toBeVisible()
+      // Measure the scrollable page. The closed menu intentionally sits outside the viewport.
+      const { width, viewport } = await page.evaluate(async () => {
+        await document.fonts.ready
+        return { width: document.documentElement.scrollWidth, viewport: window.innerWidth }
+      })
+      expect.soft(width, name).toBeLessThanOrEqual(viewport)
+    }
+
+    // The optional passkey prompt can cover the bottom tabs after the first call.
+    const passkey = page.getByRole('dialog', { name: 'Add a passkey' })
+    await page.addLocatorHandler(passkey, () => passkey.getByRole('button', { name: 'Not now' }).tap())
+
+    const rows = await openInbox(page)
+    await checkWidth('Inbox', rows.first())
+    await rows.first().getByRole('link').first().tap()
+    const back = page.getByRole('button', { name: 'Back to calls' })
+    await checkWidth('Call', back)
+    await back.tap()
+
+    const tabs = page.getByRole('navigation', { name: 'Main sections' })
+    await tabs.getByRole('link', { name: 'Contacts' }).tap()
+    await checkWidth('Contacts', page.getByRole('button', { name: 'New contact' }))
+    await tabs.getByRole('link', { name: 'Insights' }).tap()
+    await checkWidth('Insights', page.getByRole('heading', { name: 'How calls ended' }))
+    await tabs.getByRole('button', { name: 'Menu' }).tap()
+    const settings = page.getByRole('link', { name: 'Settings', exact: true })
+    await checkWidth('Menu', settings)
+    await settings.tap()
+
+    const assistant = page.locator('a[href^="#assistant/"]').first()
+    await checkWidth('Settings', assistant)
+    await assistant.tap()
+    await checkWidth('Assistant', page.getByRole('heading', { name: 'Answering calls' }))
+    await settings.tap()
+    await page.getByRole('link', { name: 'General', exact: true }).tap()
+    await checkWidth('Workspace', page.getByRole('region', { name: 'General' }))
+    await settings.tap()
+    await page.getByRole('link', { name: 'Profile', exact: true }).tap()
+    await checkWidth('Account', page.getByRole('region', { name: 'Profile' }))
+  })
+})
